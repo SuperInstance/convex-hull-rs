@@ -24,10 +24,10 @@
 //! assert_eq!(hull.len(), 3);
 //! ```
 
-pub mod point;
+pub mod chan;
 pub mod graham;
 pub mod jarvis;
+pub mod point;
 pub mod quickhull;
-pub mod chan;
 
 pub use point::Point;

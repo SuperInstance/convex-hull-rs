@@ -28,8 +28,18 @@ pub fn quickhull(points: &[Point]) -> Vec<Point> {
 
     if min_x == max_x {
         // All points have same x — vertical line
-        let min_y = points.iter().enumerate().min_by(|a, b| a.1.y.partial_cmp(&b.1.y).unwrap()).unwrap().0;
-        let max_y = points.iter().enumerate().max_by(|a, b| a.1.y.partial_cmp(&b.1.y).unwrap()).unwrap().0;
+        let min_y = points
+            .iter()
+            .enumerate()
+            .min_by(|a, b| a.1.y.partial_cmp(&b.1.y).unwrap())
+            .unwrap()
+            .0;
+        let max_y = points
+            .iter()
+            .enumerate()
+            .max_by(|a, b| a.1.y.partial_cmp(&b.1.y).unwrap())
+            .unwrap()
+            .0;
         if min_y == max_y {
             return vec![points[min_y]];
         }
@@ -75,11 +85,16 @@ fn find_hull(points: &[Point], a: Point, b: Point) -> Vec<Point> {
     }
 
     // Find point farthest from line a→b
-    let farthest_idx = points.iter().enumerate().max_by(|(_, p1), (_, p2)| {
-        let d1 = point_line_dist(**p1, a, b);
-        let d2 = point_line_dist(**p2, a, b);
-        d1.partial_cmp(&d2).unwrap()
-    }).unwrap().0;
+    let farthest_idx = points
+        .iter()
+        .enumerate()
+        .max_by(|(_, p1), (_, p2)| {
+            let d1 = point_line_dist(**p1, a, b);
+            let d2 = point_line_dist(**p2, a, b);
+            d1.partial_cmp(&d2).unwrap()
+        })
+        .unwrap()
+        .0;
 
     let c = points[farthest_idx];
 

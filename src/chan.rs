@@ -113,7 +113,9 @@ fn find_tangent(hull: &[Point], current: Point, current_best: Option<Point>) -> 
         // Just scan all
         let mut best = hull[0];
         for &p in &hull[1..] {
-            if p == current { continue; }
+            if p == current {
+                continue;
+            }
             if should_update(current, best, p, current_best) {
                 best = p;
             }
@@ -138,7 +140,12 @@ fn find_tangent(hull: &[Point], current: Point, current_best: Option<Point>) -> 
     best
 }
 
-fn should_update(current: Point, best: Point, candidate: Point, _current_best: Option<Point>) -> bool {
+fn should_update(
+    current: Point,
+    best: Point,
+    candidate: Point,
+    _current_best: Option<Point>,
+) -> bool {
     if (best.x - current.x).abs() < 1e-12 && (best.y - current.y).abs() < 1e-12 {
         return true;
     }

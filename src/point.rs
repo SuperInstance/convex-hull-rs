@@ -58,7 +58,11 @@ impl Point {
     /// Polar angle from self to other, in [0, 2π).
     pub fn polar_angle(&self, other: &Point) -> f64 {
         let angle = (other.y - self.y).atan2(other.x - self.x);
-        if angle < 0.0 { angle + 2.0 * std::f64::consts::PI } else { angle }
+        if angle < 0.0 {
+            angle + 2.0 * std::f64::consts::PI
+        } else {
+            angle
+        }
     }
 
     /// Subtract another point from this one (vector subtraction).

@@ -3,7 +3,7 @@
 //! Runs in O(n log n) time. Sorts points by polar angle from the lowest
 //! point and then scans to remove non-left turns.
 
-use crate::point::{Point, Orientation};
+use crate::point::{Orientation, Point};
 
 /// Compute the convex hull of a set of 2D points using the Graham Scan algorithm.
 ///
@@ -20,9 +20,17 @@ pub fn graham_scan(points: &[Point]) -> Vec<Point> {
     }
 
     // Find the bottom-most point (lowest y, then leftmost x)
-    let pivot = points.iter().copied().reduce(|a, b| {
-        if a.y < b.y || (a.y == b.y && a.x < b.x) { a } else { b }
-    }).unwrap();
+    let pivot = points
+        .iter()
+        .copied()
+        .reduce(|a, b| {
+            if a.y < b.y || (a.y == b.y && a.x < b.x) {
+                a
+            } else {
+                b
+            }
+        })
+        .unwrap();
 
     // Sort by polar angle from pivot; break ties by distance
     let mut sorted: Vec<Point> = points.to_vec();
@@ -184,7 +192,9 @@ mod tests {
         // Hull should contain at least 3 points and all should be from input
         assert!(hull.len() >= 3);
         for p in &hull {
-            assert!(pts.iter().any(|q| (q.x - p.x).abs() < 1e-9 && (q.y - p.y).abs() < 1e-9));
+            assert!(pts
+                .iter()
+                .any(|q| (q.x - p.x).abs() < 1e-9 && (q.y - p.y).abs() < 1e-9));
         }
     }
 
