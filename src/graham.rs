@@ -4,48 +4,33 @@
 //! point and then scans to remove non-left turns.
 
 use crate::point::{Orientation, Point};
+use std::cmp::Ordering;
 
 /// Compute the convex hull of a set of 2D points using the Graham Scan algorithm.
 ///
 /// Returns the hull vertices in counter-clockwise order starting from the
-/// bottom-most (then left-most) point. Duplicate points and collinear interior
-/// points are removed.
-///
-/// # Panics
-///
-/// Returns an empty vec if fewer than 3 unique points are given.
+/// bottom-most (then left-most) point. Duplicate points, interior points,
+/// points in the middle of an edge and points with a NaN or infinite
+/// coordinate are left out. If all points are on one line, the result is the
+/// two ends; if all are equal, it is that one point.
 pub fn graham_scan(points: &[Point]) -> Vec<Point> {
-    if points.len() < 3 {
-        return points.to_vec();
-    }
+    let mut sorted: Vec<Point> = points.iter().copied().filter(Point::is_finite).collect();
 
     // Find the bottom-most point (lowest y, then leftmost x)
-    let pivot = points
-        .iter()
-        .copied()
-        .reduce(|a, b| {
-            if a.y < b.y || (a.y == b.y && a.x < b.x) {
-                a
-            } else {
-                b
-            }
-        })
-        .unwrap();
+    let Some(pivot) = sorted.iter().copied().min_by(Point::cmp_yx) else {
+        return sorted;
+    };
 
-    // Sort by polar angle from pivot; break ties by distance
-    let mut sorted: Vec<Point> = points.to_vec();
-    sorted.sort_by(|a, b| {
-        let angle_a = pivot.polar_angle(a);
-        let angle_b = pivot.polar_angle(b);
-        if (angle_a - angle_b).abs() < 1e-12 {
-            pivot.dist_sq(a).partial_cmp(&pivot.dist_sq(b)).unwrap()
-        } else {
-            angle_a.partial_cmp(&angle_b).unwrap()
-        }
+    // Sort by angle around the pivot, nearer first on the same ray. Every point
+    // is in the half-plane above the pivot, so orientation is a total order,
+    // and on one ray from the pivot "farther" is the same as "greater (y, x)".
+    sorted.sort_by(|a, b| match pivot.orientation(a, b) {
+        Orientation::CounterClockwise => Ordering::Less,
+        Orientation::Clockwise => Ordering::Greater,
+        Orientation::Collinear => a.cmp_yx(b),
     });
 
-    // Deduplicate
-    sorted.dedup_by(|a, b| (a.x - b.x).abs() < 1e-12 && (a.y - b.y).abs() < 1e-12);
+    sorted.dedup();
 
     if sorted.len() < 3 {
         return sorted;

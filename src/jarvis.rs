@@ -7,47 +7,44 @@ use crate::point::{Orientation, Point};
 
 /// Compute the convex hull using Jarvis March (gift wrapping).
 ///
-/// Returns hull vertices in CCW order.
+/// Returns hull vertices in CCW order, starting from the left-most (then
+/// bottom-most) point. Points are left out as in
+/// [`graham_scan`](crate::graham::graham_scan).
 pub fn jarvis_march(points: &[Point]) -> Vec<Point> {
-    if points.len() < 3 {
-        return points.to_vec();
-    }
+    let points: Vec<Point> = points.iter().copied().filter(Point::is_finite).collect();
 
     // Start from the leftmost point
-    let mut start = 0;
-    for (i, p) in points.iter().enumerate() {
-        if p.x < points[start].x || (p.x == points[start].x && p.y < points[start].y) {
-            start = i;
-        }
-    }
+    let Some(start) = points.iter().copied().min_by(Point::cmp_xy) else {
+        return points;
+    };
 
     let mut hull = Vec::new();
     let mut current = start;
 
-    loop {
-        hull.push(points[current]);
+    // A hull has at most one vertex per input point.
+    while hull.len() < points.len() {
+        hull.push(current);
 
-        // Pick the next point that is most counter-clockwise
-        let mut next = 0;
-        for (i, _) in points.iter().enumerate() {
-            if next == current {
-                next = i;
+        // Pick the point that has all others on its left
+        let mut next: Option<Point> = None;
+        for &p in &points {
+            if p == current {
                 continue;
             }
-            let orient = points[current].orientation(&points[next], &points[i]);
-            if orient == Orientation::CounterClockwise {
-                next = i;
-            } else if orient == Orientation::Collinear {
+            let better = next.is_none_or(|best| match current.orientation(&best, &p) {
+                Orientation::Clockwise => true,
                 // Pick the farther one
-                if points[current].dist_sq(&points[i]) > points[current].dist_sq(&points[next]) {
-                    next = i;
-                }
+                Orientation::Collinear => p.farther_than(&best, &current),
+                Orientation::CounterClockwise => false,
+            });
+            if better {
+                next = Some(p);
             }
         }
 
-        current = next;
-        if current == start {
-            break;
+        match next {
+            Some(p) if p != start => current = p,
+            _ => break,
         }
     }
 
