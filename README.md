@@ -46,3 +46,22 @@ assert_eq!(hull.len(), 3);
 ## License
 
 MIT OR Apache-2.0
+
+## Install
+
+## Install
+
+```bash
+cargo add convex-hull-rs@0.2.1
+```
+
+**Latest release:** [0.2.1](https://docs.rs/convex-hull-rs/0.2.1) · [source](https://github.com/SuperInstance/convex-hull-rs) · [changelog](https://github.com/SuperInstance/convex-hull-rs/blob/main/CHANGELOG.md)
+
+## Version history
+
+## Version history
+
+| Version | Released | What changed |
+|---|---|---|
+| 0.2.1 | 2026-12-25 | Licence: MIT, everywhere and only MIT. Visitor-facing README. |
+| 0.1.0 | 2026-06-07 | See the changelog. |
