@@ -46,30 +46,3 @@ assert_eq!(hull.len(), 3);
 ## License
 
 MIT OR Apache-2.0
-
-## Install
-
-```bash
-cargo add convex-hull-rs@0.2.1
-```
-
-## Install
-
-```bash
-cargo add convex-hull-rs@0.2.1
-```
-
-## Version history
-
-| Version | Released | What changed |
-|---|---|---|
-| 0.2.1 | 2026-12-25 | Licence: MIT, everywhere and only MIT. Visitor-facing README. |
-| 0.2.0 | 2026-12-26 | See the changelog. |
-| 0.1.0 | 2026-06-07 | See the changelog. |
-## Version history
-
-| Version | Released | What changed |
-|---|---|---|
-| 0.2.1 | 2026-12-25 | Licence: MIT, everywhere and only MIT. Visitor-facing README. |
-| 0.2.0 | 2026-12-26 | See the changelog. |
-| 0.1.0 | 2026-06-07 | See the changelog. |
