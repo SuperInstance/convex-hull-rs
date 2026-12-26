@@ -4,116 +4,71 @@
 //! Works by recursively partitioning points relative to the farthest
 //! point from an edge.
 
+use crate::exact::det_sign;
 use crate::point::{Orientation, Point};
 
 /// Compute the convex hull using the Quickhull algorithm.
 ///
-/// Returns hull vertices in CCW order.
+/// Returns hull vertices in CCW order, starting from the left-most (then
+/// bottom-most) point. Points are left out as in
+/// [`graham_scan`](crate::graham::graham_scan).
 pub fn quickhull(points: &[Point]) -> Vec<Point> {
-    if points.len() < 3 {
-        return points.to_vec();
+    let points: Vec<Point> = points.iter().copied().filter(Point::is_finite).collect();
+
+    // The lexicographically first and last points are always hull vertices
+    let (Some(a), Some(b)) = (
+        points.iter().copied().min_by(Point::cmp_xy),
+        points.iter().copied().max_by(Point::cmp_xy),
+    ) else {
+        return points;
+    };
+    if a == b {
+        return vec![a];
     }
 
-    // Find leftmost and rightmost points
-    let mut min_x = 0;
-    let mut max_x = 0;
-    for (i, p) in points.iter().enumerate() {
-        if p.x < points[min_x].x {
-            min_x = i;
-        }
-        if p.x > points[max_x].x {
-            max_x = i;
-        }
-    }
-
-    if min_x == max_x {
-        // All points have same x — vertical line
-        let min_y = points.iter().enumerate().min_by(|a, b| a.1.y.partial_cmp(&b.1.y).unwrap()).unwrap().0;
-        let max_y = points.iter().enumerate().max_by(|a, b| a.1.y.partial_cmp(&b.1.y).unwrap()).unwrap().0;
-        if min_y == max_y {
-            return vec![points[min_y]];
-        }
-        return vec![points[min_y], points[max_y]];
-    }
-
-    let a = points[min_x];
-    let b = points[max_x];
-
-    // Partition into left and right of the line a→b
-    let mut left = Vec::new();
-    let mut right = Vec::new();
-
-    for &p in points {
-        if p == a || p == b {
-            continue;
-        }
-        match a.orientation(&b, &p) {
-            Orientation::CounterClockwise => left.push(p),
-            Orientation::Clockwise => right.push(p),
-            Orientation::Collinear => {}
-        }
-    }
-
-    let mut hull = Vec::new();
-    hull.push(a);
-    let upper = find_hull(&left, a, b);
-    hull.push(b);
-    let lower = find_hull(&right, b, a);
-
-    // Reconstruct CCW: a → upper → b → lower
+    // CCW: a, the chain below a→b, b, the chain above
     let mut result = vec![a];
-    result.extend_from_slice(&upper);
+    chain(right_of(&points, a, b), a, b, &mut result);
     result.push(b);
-    result.extend_from_slice(&lower);
+    chain(right_of(&points, b, a), b, a, &mut result);
     result
 }
 
-/// Recursive helper: find points on the hull on one side of line a→b.
-fn find_hull(points: &[Point], a: Point, b: Point) -> Vec<Point> {
-    if points.is_empty() {
-        return Vec::new();
-    }
-
-    // Find point farthest from line a→b
-    let farthest_idx = points.iter().enumerate().max_by(|(_, p1), (_, p2)| {
-        let d1 = point_line_dist(**p1, a, b);
-        let d2 = point_line_dist(**p2, a, b);
-        d1.partial_cmp(&d2).unwrap()
-    }).unwrap().0;
-
-    let c = points[farthest_idx];
-
-    // Points inside triangle a-c-b are not on the hull
-    // Partition remaining points
-    let mut left_of_ac = Vec::new();
-    let mut left_of_cb = Vec::new();
-
-    for &p in points {
-        if p == c {
-            continue;
-        }
-        if a.orientation(&c, &p) == Orientation::CounterClockwise {
-            left_of_ac.push(p);
-        } else if c.orientation(&b, &p) == Orientation::CounterClockwise {
-            left_of_cb.push(p);
-        }
-    }
-
-    let mut result = find_hull(&left_of_ac, a, c);
-    result.push(c);
-    result.extend(find_hull(&left_of_cb, c, b));
-    result
+/// The points strictly to the right of the line a→b.
+fn right_of(points: &[Point], a: Point, b: Point) -> Vec<Point> {
+    points
+        .iter()
+        .copied()
+        .filter(|p| a.orientation(&b, p) == Orientation::Clockwise)
+        .collect()
 }
 
-/// Perpendicular distance from point p to line through a and b.
-fn point_line_dist(p: Point, a: Point, b: Point) -> f64 {
-    let dx = b.x - a.x;
-    let dy = b.y - a.y;
-    let len = (dx * dx + dy * dy).sqrt();
-    if len < 1e-12 {
-        return p.distance(&a);
+/// Work left to do, held on the heap so that a long hull cannot overflow the
+/// call stack.
+enum Step {
+    Split(Vec<Point>, Point, Point),
+    Emit(Point),
+}
+
+/// Append, in order from a to b, the hull vertices to the right of a→b.
+fn chain(points: Vec<Point>, a: Point, b: Point, result: &mut Vec<Point>) {
+    let mut stack = vec![Step::Split(points, a, b)];
+    while let Some(step) = stack.pop() {
+        match step {
+            Step::Emit(p) => result.push(p),
+            Step::Split(points, a, b) => {
+                // Farthest from the line a→b. Among equally far points take the
+                // first by (x, y): the end of their segment, so a true vertex.
+                let farthest = points.iter().copied().min_by(|p, q| {
+                    det_sign([b.x, a.x, p.y, q.y, b.y, a.y, p.x, q.x]).then_with(|| p.cmp_xy(q))
+                });
+                let Some(c) = farthest else { continue };
+                stack.push(Step::Split(right_of(&points, c, b), c, b));
+                stack.push(Step::Emit(c));
+                stack.push(Step::Split(right_of(&points, a, c), a, c));
+            }
+        }
     }
-    (dy * p.x - dx * p.y + b.x * a.y - b.y * a.x).abs() / len
 }
 
 #[cfg(test)]

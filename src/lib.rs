@@ -4,9 +4,9 @@
 //!
 //! # Algorithms
 //!
-//! - **Graham Scan** — O(n log n) expected, classic sort-and-scan approach
+//! - **Graham Scan** — O(n log n), classic sort-and-scan approach
 //! - **Jarvis March** (Gift Wrapping) — O(nh) where h is hull size
-//! - **Quickhull** — O(n log n) expected, divide-and-conquer
+//! - **Quickhull** — O(n log n) expected, O(n²) worst case, divide-and-conquer
 //! - **Chan's Algorithm** — O(n log h) optimal output-sensitive algorithm
 //!
 //! # Example
@@ -24,10 +24,11 @@
 //! assert_eq!(hull.len(), 3);
 //! ```
 
-pub mod point;
+pub mod chan;
+mod exact;
 pub mod graham;
 pub mod jarvis;
+pub mod point;
 pub mod quickhull;
-pub mod chan;
 
 pub use point::Point;

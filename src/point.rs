@@ -2,6 +2,8 @@
 //!
 //! Provides the [`Point`] struct and orientation tests used by all convex hull algorithms.
 
+use crate::exact::det_sign;
+use std::cmp::Ordering;
 use std::fmt;
 
 /// A 2D point with `f64` coordinates.
@@ -37,28 +39,61 @@ impl Point {
     /// Cross product of vectors (self → b) × (self → c).
     ///
     /// Positive if counter-clockwise, negative if clockwise, zero if collinear.
+    /// This is plain `f64` arithmetic and is rounded. Use
+    /// [`orientation`](Point::orientation) when the sign matters.
     #[inline]
     pub fn cross(&self, b: &Point, c: &Point) -> f64 {
         (b.x - self.x) * (c.y - self.y) - (b.y - self.y) * (c.x - self.x)
     }
 
     /// Orientation test for the ordered triple (self, b, c).
+    ///
+    /// The answer is exact for the `f64` values given: there is no tolerance,
+    /// and large or small coordinates do not overflow or underflow. A triple
+    /// with a NaN or infinite coordinate is reported as `Collinear`.
     #[inline]
     pub fn orientation(&self, b: &Point, c: &Point) -> Orientation {
-        let val = self.cross(b, c);
-        if val > 1e-10 {
-            Orientation::CounterClockwise
-        } else if val < -1e-10 {
-            Orientation::Clockwise
+        if !(self.is_finite() && b.is_finite() && c.is_finite()) {
+            return Orientation::Collinear;
+        }
+        match det_sign([b.x, self.x, c.y, self.y, b.y, self.y, c.x, self.x]) {
+            Ordering::Greater => Orientation::CounterClockwise,
+            Ordering::Less => Orientation::Clockwise,
+            Ordering::Equal => Orientation::Collinear,
+        }
+    }
+
+    pub(crate) fn is_finite(&self) -> bool {
+        self.x.is_finite() && self.y.is_finite()
+    }
+
+    /// Order by x, then y.
+    pub(crate) fn cmp_xy(&self, other: &Point) -> Ordering {
+        cmp_f64(self.x, other.x).then_with(|| cmp_f64(self.y, other.y))
+    }
+
+    /// Order by y, then x.
+    pub(crate) fn cmp_yx(&self, other: &Point) -> Ordering {
+        cmp_f64(self.y, other.y).then_with(|| cmp_f64(self.x, other.x))
+    }
+
+    /// For `self` and `other` on one ray from `from`: is `self` farther along it?
+    pub(crate) fn farther_than(&self, other: &Point, from: &Point) -> bool {
+        if other.x != from.x {
+            self.x != other.x && (self.x > other.x) == (other.x > from.x)
         } else {
-            Orientation::Collinear
+            self.y != other.y && (self.y > other.y) == (other.y > from.y)
         }
     }
 
     /// Polar angle from self to other, in [0, 2π).
     pub fn polar_angle(&self, other: &Point) -> f64 {
         let angle = (other.y - self.y).atan2(other.x - self.x);
-        if angle < 0.0 { angle + 2.0 * std::f64::consts::PI } else { angle }
+        if angle < 0.0 {
+            angle + 2.0 * std::f64::consts::PI
+        } else {
+            angle
+        }
     }
 
     /// Subtract another point from this one (vector subtraction).
@@ -72,6 +107,11 @@ impl fmt::Display for Point {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "({:.4}, {:.4})", self.x, self.y)
     }
+}
+
+/// `-0.0` equals `0.0`. NaN does not reach here: the hull functions drop it.
+fn cmp_f64(a: f64, b: f64) -> Ordering {
+    a.partial_cmp(&b).unwrap_or(Ordering::Equal)
 }
 
 /// Orientation of three points.
