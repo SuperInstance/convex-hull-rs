@@ -24,6 +24,7 @@
 //! assert_eq!(hull.len(), 3);
 //! ```
 
+#![forbid(unsafe_code)]
 pub mod chan;
 mod exact;
 pub mod graham;
